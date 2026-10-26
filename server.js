@@ -219,18 +219,39 @@ app.post("/api/projects", requireAuth, upload.fields([
       throw new Error("Could not find index.html. Put index.html at the ZIP root, or inside one top-level folder.");
     }
 
-    const finalDir = path.join(SITES_DIR, slug);
-    if (fs.existsSync(finalDir)) throw new Error("A project with that URL already exists.");
-    fs.renameSync(staging, finalDir);
-    const storedRoot = path.relative(finalDir, siteRoot) || ".";
-    const project = {
-      id: crypto.randomUUID(),
-      name: displayName,
-      slug,
-      createdAt: new Date().toISOString(),
-      files: countFiles(path.join(finalDir, storedRoot)),
-      root: storedRoot
-    };
+  const finalDir = path.join(SITES_DIR, slug);
+
+if (fs.existsSync(finalDir)) {
+  throw new Error("A project with that URL already exists.");
+}
+
+// Calculate the website root relative to the staging directory
+// BEFORE renaming the staging directory.
+const storedRoot = path.relative(staging, siteRoot) || ".";
+
+// Move the uploaded website into its permanent project directory.
+fs.renameSync(staging, finalDir);
+
+const project = {
+  id: crypto.randomUUID(),
+  name: displayName,
+  slug,
+  createdAt: new Date().toISOString(),
+  files: countFiles(path.join(finalDir, storedRoot)),
+  root: storedRoot
+};
+
+projects.unshift(project);
+writeProjects(projects);
+
+res.status(201).json({
+  ok: true,
+  project: {
+    ...project,
+    url: `/sites/${encodeURIComponent(slug)}/`
+  }
+});
+
     projects.unshift(project);
     writeProjects(projects);
     res.status(201).json({ ok: true, project: { ...project, url: `/sites/${encodeURIComponent(slug)}/` } });
